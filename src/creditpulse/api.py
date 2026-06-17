@@ -27,7 +27,9 @@ from typing import Any
 
 import cloudpickle
 from fastapi import FastAPI, Query
+from fastapi.responses import FileResponse
 
+from creditpulse.config import ROOT
 from creditpulse.explain import build_tree_explainer, explain_instance
 from creditpulse.schemas import (
     ApplicantProfile,
@@ -92,6 +94,16 @@ app = FastAPI(
     version=version("creditpulse"),
     lifespan=lifespan,
 )
+
+
+FRONTEND_PATH = ROOT / "frontend" / "index.html"
+
+
+@app.get("/", include_in_schema=False)
+def index() -> FileResponse:
+    """Serve la single-page application a /. Niente templating: e' HTML statico
+    che parla con /predict, /explain, /model-info via fetch."""
+    return FileResponse(FRONTEND_PATH, media_type="text/html")
 
 
 @app.get("/health", response_model=HealthResponse, tags=["meta"])

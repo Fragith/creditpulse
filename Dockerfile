@@ -37,9 +37,10 @@ RUN apt-get update \
 # Copia il prefix Python (site-packages + scripts) dal builder.
 COPY --from=builder /install /usr/local
 
-# Codice + metadata di build + dataset.
+# Codice + frontend + metadata di build + dataset.
 COPY pyproject.toml ./
 COPY src ./src
+COPY frontend ./frontend
 COPY data/raw/cs-training.csv ./data/raw/cs-training.csv
 
 # Registra `creditpulse` come package importabile (deps gia' installate).
