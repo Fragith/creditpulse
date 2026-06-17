@@ -39,6 +39,10 @@ class SentinelToNaN(BaseEstimator, TransformerMixin):
         self.sentinels = sentinels
 
     def fit(self, X, y=None):
+        # Cattura i nomi colonne per get_feature_names_out
+        # (necessario perche' SHAP/ColumnTransformer ne hanno bisogno a valle).
+        if hasattr(X, "columns"):
+            self.feature_names_in_ = np.asarray(X.columns, dtype=object)
         return self
 
     def transform(self, X):
@@ -48,6 +52,12 @@ class SentinelToNaN(BaseEstimator, TransformerMixin):
         for s in self.sentinels:
             X[X == s] = np.nan
         return X
+
+    def get_feature_names_out(self, input_features=None):
+        # Pass-through: questo transformer non aggiunge ne' rimuove colonne.
+        if input_features is not None:
+            return np.asarray(input_features, dtype=object)
+        return np.asarray(getattr(self, "feature_names_in_", []), dtype=object)
 
 
 def build_preprocessor() -> ColumnTransformer:

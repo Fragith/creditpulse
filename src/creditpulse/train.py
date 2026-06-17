@@ -36,6 +36,10 @@ from creditpulse.pipeline import build_gbm_pipeline
 
 EXPERIMENT_NAME = "creditpulse"
 
+# Vincitore scelto in Fase 2 (vedi MLflow UI): regularized batte gli altri in
+# AUC e Brier. Esportato qui per riuso in threshold.py e explain.py.
+WINNING_RUN_NAME = "lgbm-regularized"
+
 # Ogni run varia UN asse rispetto alla baseline: capacita', regolarizzazione,
 # class imbalance. Il quarto serve da contro-prova: gestire l'imbalance via
 # `is_unbalance` di LightGBM e' analogo a `class_weight='balanced'` per LR e
@@ -93,6 +97,8 @@ RUNS = [
         },
     },
 ]
+
+WINNING_RUN = next(r for r in RUNS if r["name"] == WINNING_RUN_NAME)
 
 
 def evaluate(pipeline, X_test, y_test) -> dict:

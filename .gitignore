@@ -6,6 +6,7 @@ data/
 # Modelli e artifact
 models/*.pkl
 models/*.joblib
+models/*.json
 mlruns/
 mlartifacts/
 # SQLite store di MLflow (+ eventuali file -wal / -shm / -journal)
