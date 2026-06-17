@@ -86,3 +86,21 @@ def test_predict_and_explain_agree(client, base_profile):
     e = client.post("/explain", json=base_profile).json()
     assert abs(p["probability_default"] - e["probability_default"]) < 1e-9
     assert p["decision"] == e["decision"]
+
+
+def test_report_returns_pdf(client, base_profile):
+    r = client.post("/report", json=base_profile)
+    assert r.status_code == 200, r.text
+    # content-type PDF
+    assert r.headers["content-type"].startswith("application/pdf")
+    # magic bytes del PDF + dimensione plausibile
+    assert r.content.startswith(b"%PDF-")
+    assert len(r.content) > 2000, "PDF sospettosamente piccolo"
+    # download attivo
+    assert "attachment" in r.headers.get("content-disposition", "").lower()
+
+
+def test_report_rejects_invalid_input(client, base_profile):
+    bad = {**base_profile, "age": -5}
+    r = client.post("/report", json=bad)
+    assert r.status_code == 422

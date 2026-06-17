@@ -27,10 +27,11 @@ from typing import Any
 
 import cloudpickle
 from fastapi import FastAPI, Query
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 
 from creditpulse.config import ROOT
 from creditpulse.explain import build_tree_explainer, explain_instance
+from creditpulse.report import generate_report
 from creditpulse.schemas import (
     ApplicantProfile,
     ExplainResponse,
@@ -156,4 +157,26 @@ def explain(
             )
             for f in factors
         ],
+    )
+
+
+@app.post("/report", tags=["scoring"])
+def report(profile: ApplicantProfile) -> Response:
+    """PDF della valutazione (predizione + SHAP top-5 + nota metodologica)."""
+    df = profile.to_dataframe()
+    proba = float(_state.pipeline.predict_proba(df)[0, 1])
+    decision = _decision(proba, _state.threshold)
+    factors = explain_instance(_state.pipeline, df, explainer=_state.explainer, top_k=5)
+    pdf_bytes = generate_report(
+        profile=profile,
+        proba=proba,
+        factors=factors,
+        threshold=_state.threshold,
+        decision=decision,
+        metadata=_state.metadata,
+    )
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={"Content-Disposition": 'attachment; filename="creditpulse-report.pdf"'},
     )
