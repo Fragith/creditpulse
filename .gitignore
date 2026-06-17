@@ -8,6 +8,8 @@ models/*.pkl
 models/*.joblib
 mlruns/
 mlartifacts/
+# SQLite store di MLflow (+ eventuali file -wal / -shm / -journal)
+mlflow.db*
 
 # Report generati
 reports/*.png

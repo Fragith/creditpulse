@@ -80,16 +80,28 @@ def build_preprocessor() -> ColumnTransformer:
 
 
 def build_baseline_pipeline(estimator) -> Pipeline:
-    """Preprocessor + RobustScaler + estimator.
+    """Preprocessor + RobustScaler + estimator (per LR e altri modelli lineari).
 
     RobustScaler usa mediana e IQR: tollera il long-tail di MonthlyIncome
     (max nell'ordine dei milioni) molto meglio di StandardScaler, senza
     bisogno di un log-transform che obbligherebbe a una scelta arbitraria.
-    Il GBM di Fase 2 non avra' lo scaler (gli alberi sono invarianti a
-    trasformazioni monotone).
     """
     return Pipeline(steps=[
         ("preprocess", build_preprocessor()),
         ("scale", RobustScaler()),
+        ("clf", estimator),
+    ])
+
+
+def build_gbm_pipeline(estimator) -> Pipeline:
+    """Preprocessor + estimator (per gradient boosting). NESSUNO SCALER.
+
+    Gli alberi sono invarianti a trasformazioni monotone delle feature:
+    scaling/log-transform non cambiano gli split. Stesso preprocessing della
+    baseline LR -> il confronto attribuisce la differenza al SOLO modello,
+    non a preprocessing diversi.
+    """
+    return Pipeline(steps=[
+        ("preprocess", build_preprocessor()),
         ("clf", estimator),
     ])

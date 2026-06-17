@@ -17,8 +17,8 @@ baseline:       ## addestra la baseline logistic regression (Fase 1)
 train:          ## addestra il modello + MLflow (Fase 2)
 	python -m creditpulse.train
 
-mlflow-ui:      ## apre la MLflow UI in locale
-	mlflow ui
+mlflow-ui:      ## apre la MLflow UI in locale (http://127.0.0.1:5000)
+	python -m mlflow ui
 
 test:           ## esegue i test
 	pytest -q
