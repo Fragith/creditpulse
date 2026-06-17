@@ -62,8 +62,27 @@ def _decision(proba: float, threshold: float) -> str:
 
 
 def bootstrap() -> None:
-    """Carica pipeline + threshold dagli artifact, rigenerando se mancano."""
+    """Carica pipeline + threshold dagli artifact, rigenerando se mancano.
+
+    Se anche il dataset reale (cs-training.csv di Kaggle) non e' disponibile,
+    genera un dataset sintetico di fallback con lo stesso schema. Questo
+    permette al container di funzionare:
+      - in dev senza Kaggle setup
+      - su Hugging Face Spaces dove il CSV non e' versionato (TOS Kaggle)
+      - in CI senza credenziali
+    Le metriche di /model-info riflettono comunque il training appena fatto.
+    """
+    from creditpulse.config import DATA_FILE
+
     if not PIPELINE_PATH.exists() or not THRESHOLD_PATH.exists():
+        if not DATA_FILE.exists() or DATA_FILE.stat().st_size < 100_000:
+            from creditpulse.synthetic import generate_synthetic_dataset
+
+            log.warning(
+                "Dataset reale assente (%s): genero dataset sintetico di fallback.",
+                DATA_FILE,
+            )
+            generate_synthetic_dataset(DATA_FILE)
         log.info("artifact mancanti -> rigenero (prepare_artifacts)...")
         prepare_artifacts(save_diagram=False, verbose=False)
         log.info("artifact rigenerati.")

@@ -37,11 +37,15 @@ RUN apt-get update \
 # Copia il prefix Python (site-packages + scripts) dal builder.
 COPY --from=builder /install /usr/local
 
-# Codice + frontend + metadata di build + dataset.
+# Codice + frontend + metadata di build.
+# Niente COPY del dataset: cs-training.csv (Kaggle) NON e' nel repo per vincolo
+# TOS. Al boot, api.py rileva il CSV mancante e lo SOSTITUISCE con un dataset
+# sintetico equivalente (creditpulse.synthetic.generate_synthetic_dataset).
+# Questo rende l'immagine deployabile su Hugging Face Spaces (build da Git
+# senza credenziali Kaggle) senza modifiche.
 COPY pyproject.toml ./
 COPY src ./src
 COPY frontend ./frontend
-COPY data/raw/cs-training.csv ./data/raw/cs-training.csv
 
 # Registra `creditpulse` come package importabile (deps gia' installate).
 RUN pip install --no-cache-dir --no-deps .

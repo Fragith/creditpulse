@@ -1,3 +1,13 @@
+---
+title: CreditPulse
+emoji: 📊
+colorFrom: green
+colorTo: gray
+sdk: docker
+app_port: 7860
+pinned: false
+---
+
 # CreditPulse
 
 > ML credit scoring service: probabilita' di default **calibrate**, decisione su **matrice di costo** (FN 5× FP, non 0.5), e ogni predizione **spiegata** con SHAP.
