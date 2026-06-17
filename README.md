@@ -13,9 +13,12 @@ pinned: false
 > ML credit scoring service: probabilita' di default **calibrate**, decisione su **matrice di costo** (FN 5× FP, non 0.5), e ogni predizione **spiegata** con SHAP.
 > Tracciato con MLflow, esposto via FastAPI, containerizzato e raggiungibile a un URL pubblico.
 
-🔗 **Live demo:** [LINK LIVE — Hugging Face Spaces (da popolare in Fase 6b)]
+🔗 **Live demo:** **[huggingface.co/spaces/fragith/creditpulse](https://huggingface.co/spaces/fragith/creditpulse)** &nbsp;·&nbsp; URL diretto: [fragith-creditpulse.hf.space](https://fragith-creditpulse.hf.space)
+📦 **Codice:** [github.com/Fragith/creditpulse](https://github.com/Fragith/creditpulse)
 
-![SCREENSHOT: pagina frontend con score + SHAP](reports/screenshots/frontend.png)
+> **Nota sulla demo live.** Lo Space gira su un **dataset sintetico** che rispecchia lo schema di Give Me Some Credit (vedi [`src/creditpulse/synthetic.py`](src/creditpulse/synthetic.py)): il CSV originale di Kaggle non è ridistribuibile per vincolo di licenza, quindi il container al boot genera un dataset equivalente per schema e segnale, e ci addestra sopra. **Le metriche reali (ROC-AUC ≈ 0.865, Brier ≈ 0.049)** si ottengono in locale scaricando il dataset Kaggle e rilanciando il training — sono quelle tracciate su MLflow e documentate qui sotto. La demo serve a verificare end-to-end che API, gauge, SHAP e PDF funzionano; il modello che vedi addestrato sui dati sintetici è strutturalmente identico ma con metriche diverse.
+
+![SCREENSHOT 1 — Frontend: pagina principale a /, con sfondo animato del chart finanziario, gauge circolare con la percentuale di default colorata, badge decisione, threshold rail e tornado SHAP con etichette italiane.](reports/screenshots/01-frontend-result.png)
 
 ---
 
@@ -100,11 +103,16 @@ client (browser)    │  ┌─────────────────�
 | GET  | `/`            | single-page UI (HTML) |
 | POST | `/predict`     | profilo → `{probability_default, decision, threshold_used}` |
 | POST | `/explain?top_k=5` | come `/predict` + lista `factors` (feature, value, shap_value, direction) |
+| POST | `/report`      | come `/explain` ma restituisce un **PDF** scaricabile (profilo + esito + SHAP + nota metodologica) |
 | GET  | `/health`      | liveness — `{"status":"ok"}` |
 | GET  | `/model-info`  | nome modello, package version, soglia, costi, metriche, info training |
 | GET  | `/docs`        | Swagger UI auto-generata da FastAPI |
 
-Schema di input (`POST /predict` e `POST /explain`) — JSON con i nomi colonna del dataset GMC:
+![SCREENSHOT 2 — Swagger UI a /docs: tutti gli endpoint elencati con "Try it out" attivo su /predict o /explain, mostrando lo schema Pydantic del request body con gli alias del dataset GMC.](reports/screenshots/02-swagger-docs.png)
+
+![SCREENSHOT 3 — PDF report: una pagina del PDF generato da /report aperto in un viewer, con intestazione CreditPulse, tabella profilo, percentuale grande colorata, decisione, tabella SHAP e nota metodologica.](reports/screenshots/03-pdf-report.png)
+
+Schema di input (`POST /predict`, `/explain`, `/report`) — JSON con i nomi colonna del dataset GMC:
 ```json
 {
   "MonthlyIncome": 5000,
@@ -191,7 +199,7 @@ Il training (`make train`) lancia 4 run LightGBM e logga tutto su un file store 
 make mlflow-ui   # http://127.0.0.1:5000
 ```
 
-![SCREENSHOT: MLflow UI con i 4 run a confronto](reports/screenshots/mlflow.png)
+![SCREENSHOT 4 — MLflow UI: vista "Compare" con i 4 run LightGBM affiancati (parametri + metriche), che mostra come lgbm-regularized vinca su AUC e Brier e is_unbalance crolli sul Brier.](reports/screenshots/04-mlflow-compare.png)
 
 Il vincitore (`lgbm-regularized`) viene scelto sulla base del confronto AUC + Brier. Le altre tre run servono come **prove negative** che chiudono altrettanti dibattiti (piu' capacita' non aiuta, `is_unbalance` rovina la calibrazione, ecc.).
 
