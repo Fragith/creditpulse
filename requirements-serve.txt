@@ -1,0 +1,18 @@
+# Dipendenze RUNTIME (serving) — usate nello stage finale del Dockerfile
+# per un'immagine snella. NON include mlflow (training-only), pytest, ruff
+# (sviluppo), nemmeno cloudpickle viene specificato qui perche' arriva con
+# scikit-learn/shap. matplotlib viene tirato da shap come dipendenza
+# transitiva ed e' importato lazily da threshold.py.
+
+fastapi>=0.110
+uvicorn[standard]>=0.27
+pydantic>=2.5
+
+pandas>=2.0
+numpy>=1.26
+scipy>=1.11
+scikit-learn>=1.4
+
+lightgbm>=4.0
+shap>=0.44
+cloudpickle>=3.0

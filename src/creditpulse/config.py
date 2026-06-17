@@ -3,10 +3,31 @@
 Costanti condivise: percorsi, parametri del modello e — punto chiave del progetto —
 il rapporto di costo fra errori, usato per scegliere la soglia di decisione.
 """
+import os
 from pathlib import Path
 
+
+def _find_root() -> Path:
+    """Risali dalla CWD finche' trovi pyproject.toml (= root del progetto).
+
+    In dev (pip install -e .): CWD = repo root -> trovato subito.
+    In container (pip install .): WORKDIR = /app, pyproject.toml e' in /app -> /app.
+    Override esplicito via env var CREDITPULSE_ROOT.
+
+    Path(__file__).parents[2] NON funziona dopo `pip install .` perche' il
+    sorgente finisce in site-packages, lontano dalla cartella dati.
+    """
+    if env := os.environ.get("CREDITPULSE_ROOT"):
+        return Path(env).resolve()
+    here = Path.cwd().resolve()
+    for p in (here, *here.parents):
+        if (p / "pyproject.toml").exists():
+            return p
+    return here
+
+
 # --- Percorsi ---
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = _find_root()
 DATA_DIR = ROOT / "data" / "raw"
 DATA_FILE = DATA_DIR / "cs-training.csv"
 MODEL_DIR = ROOT / "models"

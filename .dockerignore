@@ -1,0 +1,49 @@
+# Tutto cio' che NON deve finire nel build context Docker.
+# (data/raw/cs-training.csv e' INCLUSO: serve al boot per prepare_artifacts.)
+
+# Git / VCS
+.git/
+.gitignore
+.gitattributes
+
+# Ambiente virtuale locale
+.venv/
+venv/
+env/
+
+# Cache Python / strumenti
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+build/
+dist/
+
+# MLflow store locale (training-time, non serve in runtime)
+mlruns/
+mlartifacts/
+mlflow.db*
+
+# Artifact rigenerabili (il container ricomputa al boot)
+models/*.pkl
+models/*.json
+reports/*.png
+reports/*.html
+
+# Sviluppo (non parte del runtime)
+notebooks/
+tests/
+.github/
+.vscode/
+.idea/
+
+# Docs / docs di progetto
+PLAN.md
+PROMPTS.md
+README.md
+
+# OS
+.DS_Store
+*.log

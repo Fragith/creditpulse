@@ -1,1 +1,38 @@
-# GitHub Actions: lint + test su push — Fase 5b (da implementare in Claude Code).
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  lint-and-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          # requirements.txt completo (mlflow incluso): la CI testa anche i
+          # moduli di training, non solo il serving.
+          pip install -r requirements.txt
+          pip install -e .
+
+      - name: Lint (ruff)
+        run: ruff check .
+
+      - name: Test (pytest)
+        # Niente dataset reale in CI (vincolo Kaggle); conftest sintetizza un
+        # dataset compatibile per far girare bootstrap dell'API e gli invarianti.
+        run: pytest -q

@@ -1,1 +1,15 @@
-# docker-compose per sviluppo locale — Fase 5a (da implementare in Claude Code).
+# Sviluppo locale: `docker compose up --build`
+# Espone l'API su http://127.0.0.1:7860 — apri /docs per la Swagger UI.
+
+services:
+  api:
+    build: .
+    image: creditpulse:dev
+    container_name: creditpulse-api
+    ports:
+      - "7860:7860"
+    # Volume sugli artifact: la prima esecuzione fa training (~5s); le successive
+    # ricaricano pipeline.pkl da disco (boot <1s). Lo stesso vale per il dataset.
+    volumes:
+      - ./models:/app/models
+    restart: unless-stopped

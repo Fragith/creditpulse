@@ -13,8 +13,11 @@ from __future__ import annotations
 import sys
 import warnings
 
-import mlflow
-import mlflow.sklearn
+# NB: `import mlflow` e' LAZY dentro main()/train_one(). threshold.py importa
+# WINNING_RUN da questo modulo (training-only) e api.py importa threshold.py:
+# se mlflow fosse module-level, l'immagine Docker di serving (che NON lo
+# installa, per ridurre la size) crasherebbe al boot con ModuleNotFoundError.
+
 import pandas as pd
 from lightgbm import LGBMClassifier
 from sklearn.metrics import (
@@ -113,6 +116,9 @@ def evaluate(pipeline, X_test, y_test) -> dict:
 
 
 def train_one(cfg, X_train, X_test, y_train, y_test) -> dict:
+    import mlflow
+    import mlflow.sklearn
+
     with mlflow.start_run(run_name=cfg["name"]):
         mlflow.set_tag("description", cfg["desc"])
         mlflow.set_tag("preprocessing", "shared-with-baseline-LR")
@@ -154,6 +160,8 @@ def main() -> int:
             file=sys.stderr,
         )
         return 1
+
+    import mlflow
 
     # Silenzia warning di MLflow su naming/inferenze di schema poco rilevanti,
     # e il warning di sklearn su feature names mancanti a predict (cosmetico:

@@ -22,23 +22,18 @@ import sys
 from pathlib import Path
 
 import cloudpickle
-import matplotlib
-
-matplotlib.use("Agg")  # niente display: salvataggio su file
-
-import matplotlib.pyplot as plt  # noqa: E402
-import numpy as np  # noqa: E402
-import pandas as pd  # noqa: E402
-from lightgbm import LGBMClassifier  # noqa: E402
-from sklearn.calibration import calibration_curve  # noqa: E402
-from sklearn.metrics import (  # noqa: E402
+import numpy as np
+import pandas as pd
+from lightgbm import LGBMClassifier
+from sklearn.calibration import calibration_curve
+from sklearn.metrics import (
     brier_score_loss,
     confusion_matrix,
     roc_auc_score,
 )
-from sklearn.model_selection import train_test_split  # noqa: E402
+from sklearn.model_selection import train_test_split
 
-from creditpulse.config import (  # noqa: E402
+from creditpulse.config import (
     COST_FALSE_NEGATIVE,
     COST_FALSE_POSITIVE,
     DATA_FILE,
@@ -83,7 +78,17 @@ def sweep_thresholds(
 
 
 def reliability_diagram(y_true: np.ndarray, proba: np.ndarray, out: Path, n_bins: int = 10) -> None:
-    """Calibration curve (quantile bins) + istogramma delle probabilita'."""
+    """Calibration curve (quantile bins) + istogramma delle probabilita'.
+
+    matplotlib e' importato lazily qui: serve solo se questa funzione viene
+    chiamata (CLI di threshold.py). L'API non genera diagrammi al boot, quindi
+    non paga il costo di importare matplotlib.
+    """
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
     frac_pos, mean_pred = calibration_curve(y_true, proba, n_bins=n_bins, strategy="quantile")
 
     fig, (ax1, ax2) = plt.subplots(
