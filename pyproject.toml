@@ -23,3 +23,9 @@ target-version = "py310"
 
 [tool.ruff.lint]
 extend-select = ["I"]  # isort
+
+[tool.pytest.ini_options]
+filterwarnings = [
+    "ignore:X does not have valid feature names:UserWarning",
+    "ignore:LightGBM binary classifier with TreeExplainer:UserWarning",
+]

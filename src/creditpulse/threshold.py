@@ -21,6 +21,7 @@ import json
 import sys
 from pathlib import Path
 
+import cloudpickle
 import matplotlib
 
 matplotlib.use("Agg")  # niente display: salvataggio su file
@@ -30,7 +31,11 @@ import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 from lightgbm import LGBMClassifier  # noqa: E402
 from sklearn.calibration import calibration_curve  # noqa: E402
-from sklearn.metrics import confusion_matrix  # noqa: E402
+from sklearn.metrics import (  # noqa: E402
+    brier_score_loss,
+    confusion_matrix,
+    roc_auc_score,
+)
 from sklearn.model_selection import train_test_split  # noqa: E402
 
 from creditpulse.config import (  # noqa: E402
@@ -46,6 +51,10 @@ from creditpulse.config import (  # noqa: E402
 )
 from creditpulse.pipeline import build_gbm_pipeline  # noqa: E402
 from creditpulse.train import WINNING_RUN  # noqa: E402
+
+PIPELINE_PATH = MODEL_DIR / "pipeline.pkl"
+THRESHOLD_PATH = MODEL_DIR / "threshold.json"
+RELIABILITY_PATH = REPORTS_DIR / "reliability_diagram.png"
 
 
 def expected_cost(y_true: np.ndarray, proba: np.ndarray, thr: float) -> tuple[int, int, int]:
@@ -98,10 +107,15 @@ def reliability_diagram(y_true: np.ndarray, proba: np.ndarray, out: Path, n_bins
     plt.close(fig)
 
 
-def main() -> int:
+def prepare_artifacts(save_diagram: bool = True, verbose: bool = False) -> dict:
+    """Addestra il modello vincente, scegli la soglia, salva gli artifact.
+
+    Idempotente: chiamate ripetute producono i medesimi file (stesso RANDOM_STATE).
+    Usato sia da main() (con stampe) sia da api.py al boot (silenzioso).
+    Ritorna il dict di metadata serializzato in threshold.json.
+    """
     if not DATA_FILE.exists():
-        print(f"[err] manca {DATA_FILE}", file=sys.stderr)
-        return 1
+        raise FileNotFoundError(f"manca {DATA_FILE} (esegui 'make data')")
 
     df = pd.read_csv(DATA_FILE, index_col=0)
     X = df[FEATURE_COLUMNS]
@@ -111,68 +125,98 @@ def main() -> int:
         X, y, test_size=TEST_SIZE, stratify=y, random_state=RANDOM_STATE
     )
 
-    print(f"[train] {WINNING_RUN['name']}: {WINNING_RUN['desc']}")
+    if verbose:
+        print(f"[train] {WINNING_RUN['name']}: {WINNING_RUN['desc']}")
     pipeline = build_gbm_pipeline(LGBMClassifier(**WINNING_RUN["params"]))
     pipeline.fit(X_train, y_train)
     proba_test = pipeline.predict_proba(X_test)[:, 1]
     y_test_np = y_test.to_numpy()
 
-    thrs, costs, fns, fps = sweep_thresholds(y_test_np, proba_test)
+    thrs, costs, _, _ = sweep_thresholds(y_test_np, proba_test)
     idx_star = int(np.argmin(costs))
     tau_star = float(thrs[idx_star])
-
-    cost_05, fn_05, fp_05 = expected_cost(y_test_np, proba_test, 0.5)
     cost_star = int(costs[idx_star])
+    cost_05, _, _ = expected_cost(y_test_np, proba_test, 0.5)
+
+    metadata = {
+        "model_name": WINNING_RUN["name"],
+        "model_params": WINNING_RUN["params"],
+        "threshold": tau_star,
+        "cost_fn": COST_FALSE_NEGATIVE,
+        "cost_fp": COST_FALSE_POSITIVE,
+        "metrics": {
+            "roc_auc": float(roc_auc_score(y_test_np, proba_test)),
+            "brier": float(brier_score_loss(y_test_np, proba_test)),
+            "expected_cost_at_optimal": cost_star,
+            "expected_cost_at_0_5": cost_05,
+        },
+        "training": {
+            "n_train": int(len(X_train)),
+            "n_test": int(len(X_test)),
+            "prevalence_train": float(y_train.mean()),
+            "prevalence_test": float(y_test.mean()),
+            "random_state": RANDOM_STATE,
+            "test_size": TEST_SIZE,
+        },
+    }
+
+    MODEL_DIR.mkdir(parents=True, exist_ok=True)
+    with open(PIPELINE_PATH, "wb") as f:
+        cloudpickle.dump(pipeline, f)
+    with open(THRESHOLD_PATH, "w") as f:
+        json.dump(metadata, f, indent=2)
+
+    if save_diagram:
+        REPORTS_DIR.mkdir(parents=True, exist_ok=True)
+        reliability_diagram(y_test_np, proba_test, RELIABILITY_PATH)
+
+    return metadata
+
+
+def main() -> int:
+    try:
+        metadata = prepare_artifacts(save_diagram=True, verbose=True)
+    except FileNotFoundError as e:
+        print(f"[err] {e}", file=sys.stderr)
+        return 1
+
+    tau_star = metadata["threshold"]
+    cost_05 = metadata["metrics"]["expected_cost_at_0_5"]
+    cost_star = metadata["metrics"]["expected_cost_at_optimal"]
+
+    # Riapertura per stampare la confusion matrix dettagliata.
+    with open(PIPELINE_PATH, "rb") as f:
+        pipeline = cloudpickle.load(f)
+    df = pd.read_csv(DATA_FILE, index_col=0)
+    X = df[FEATURE_COLUMNS]
+    y = df[TARGET_COLUMN].astype(int)
+    _, X_test, _, y_test = train_test_split(
+        X, y, test_size=TEST_SIZE, stratify=y, random_state=RANDOM_STATE
+    )
+    proba_test = pipeline.predict_proba(X_test)[:, 1]
+    y_test_np = y_test.to_numpy()
+    _, fn_05, fp_05 = expected_cost(y_test_np, proba_test, 0.5)
+    _, fn_star, fp_star = expected_cost(y_test_np, proba_test, tau_star)
 
     print(
         f"\n--- COSTO ATTESO (FN={COST_FALSE_NEGATIVE}x, FP={COST_FALSE_POSITIVE}x) ---\n"
         f"  soglia 0.500 (Bayes simmetrica)   -> costo={cost_05:>6}   "
         f"(FN={fn_05}, FP={fp_05})\n"
         f"  soglia {tau_star:.3f} (ottimale)            -> costo={cost_star:>6}   "
-        f"(FN={int(fns[idx_star])}, FP={int(fps[idx_star])})\n"
-        f"  miglioramento: {(1 - cost_star / cost_05) * 100:.1f}%   "
-        f"(teorico Bayes su modello calibrato: 1/6 ~ 0.167)"
+        f"(FN={fn_star}, FP={fp_star})\n"
+        f"  miglioramento: {(1 - cost_star / cost_05) * 100:.1f}%"
     )
 
     pred_star = (proba_test >= tau_star).astype(int)
     cm = confusion_matrix(y_test_np, pred_star)
     print(
-        "\n  Confusion matrix (rows=true, cols=pred) alla soglia ottimale:\n"
+        "\n  Confusion matrix alla soglia ottimale:\n"
         f"    TN={cm[0, 0]:>6}   FP={cm[0, 1]:>6}\n"
         f"    FN={cm[1, 0]:>6}   TP={cm[1, 1]:>6}"
     )
-
-    REPORTS_DIR.mkdir(parents=True, exist_ok=True)
-    rd_path = REPORTS_DIR / "reliability_diagram.png"
-    reliability_diagram(y_test_np, proba_test, rd_path)
-    print(f"\n  Reliability diagram salvato : {rd_path}")
-
-    MODEL_DIR.mkdir(parents=True, exist_ok=True)
-    thr_path = MODEL_DIR / "threshold.json"
-    with open(thr_path, "w") as f:
-        json.dump(
-            {
-                "threshold": tau_star,
-                "cost_fn": COST_FALSE_NEGATIVE,
-                "cost_fp": COST_FALSE_POSITIVE,
-                "model": WINNING_RUN["name"],
-                "expected_cost_test": cost_star,
-                "cost_at_0_5": cost_05,
-            },
-            f,
-            indent=2,
-        )
-    print(f"  Soglia salvata in           : {thr_path}")
-
-    print(
-        f"\nPerche' tau = {tau_star:.3f} e NON 0.5?\n"
-        f"  Un FN costa 5x un FP. La regola di Bayes per costi asimmetrici da'\n"
-        f"  tau* = COST_FP / (COST_FP + COST_FN) = 1/6 ~= 0.167 per un modello\n"
-        f"  perfettamente calibrato. Il nostro Brier e' 0.0494 (buono ma non perfetto),\n"
-        f"  quindi prendiamo l'optimum EMPIRICO sul test set, che e' {tau_star:.3f}.\n"
-        f"  Conseguenza pratica: cattura quasi tutti i default (recall alto) accettando\n"
-        f"  piu' FP — esattamente il trade-off che il business chiede."
-    )
+    print(f"\n  Pipeline salvata        : {PIPELINE_PATH}")
+    print(f"  Threshold + metadata    : {THRESHOLD_PATH}")
+    print(f"  Reliability diagram     : {RELIABILITY_PATH}")
     return 0
 
 
