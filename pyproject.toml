@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "creditpulse"
+version = "0.1.0"
+description = "Credit scoring ML service: trained model + FastAPI + explanations."
+requires-python = ">=3.10"
+readme = "README.md"
+authors = [{ name = "Francesco Puggioni" }]
+
+# Le dipendenze runtime stanno in requirements.txt per non duplicare.
+# `pip install -e .` registra solo il package; le deps si installano con
+# `pip install -r requirements.txt`.
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+extend-select = ["I"]  # isort

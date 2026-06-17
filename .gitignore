@@ -1,0 +1,38 @@
+# Dati (mai committare: vincolo licenza Give Me Some Credit)
+data/
+*.csv
+*.zip
+
+# Modelli e artifact
+models/*.pkl
+models/*.joblib
+mlruns/
+mlartifacts/
+
+# Report generati
+reports/*.png
+reports/*.html
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+build/
+dist/
+
+# Ambienti
+.venv/
+venv/
+env/
+.env
+
+# IDE / OS
+.vscode/
+.idea/
+.DS_Store
+
+# Docker
+*.log

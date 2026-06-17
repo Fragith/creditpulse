@@ -1,0 +1,28 @@
+# --- Core ML ---
+scikit-learn>=1.4
+pandas>=2.0
+numpy>=1.26
+scipy>=1.11
+
+# --- Modello (gradient boosting) ---
+# HistGradientBoostingClassifier è in scikit-learn; LightGBM opzionale:
+lightgbm>=4.0
+
+# --- Tracking esperimenti ---
+mlflow>=2.10
+
+# --- Spiegabilità ---
+shap>=0.44
+
+# --- Serving ---
+fastapi>=0.110
+uvicorn[standard]>=0.27
+pydantic>=2.5
+
+# --- Download dati ---
+requests>=2.31
+
+# --- Qualità ---
+pytest>=8.0
+httpx>=0.27          # client di test per gli endpoint FastAPI
+ruff>=0.3            # lint
